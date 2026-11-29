@@ -16,15 +16,82 @@
 #include "memprobe.h"
 #include <stdlib.h>
 
-int cmd_line(const char *csv_path) {
+int cmd_line(const char *csv_path)
+{
     FILE *csv = open_csv(csv_path, "stride_bytes,ns_per_access,reps");
-    if (csv_path && !csv) return 1;
+    if (csv_path && !csv)
+        return 1;
 
-    /* TODO: for stride in 4,8,...,1024 -- allocate, build_chain,
-     *       chase_ns_per_access, print and write a row.           */
-    (void)csv;
+    const size_t size = 256ULL * 1024 * 1024; /* 256 MiB */
 
-    fprintf(stderr, "cmd_line: not implemented yet\n");
-    if (csv) fclose(csv);
-    return 1;
+    for (size_t stride = 8; stride <= 1024; stride *= 2) {
+
+        void *buf = alloc_aligned(1024, size);
+        if (!buf) {
+            if (csv)
+                fclose(csv);
+            return 1;
+        }
+
+        /* Number of nodes in the entire buffer at this stride */
+        size_t n_accesses = size / stride;
+
+        /* Level 1: random chain of 1024-byte blocks */
+        void *first = build_chain(buf, size / 1024, 1024);
+
+        if (!first) {
+            free_aligned(buf);
+            if (csv)
+                fclose(csv);
+            return 1;
+        }
+
+        /* Level 2: link nodes inside each block */
+        void *block = first;
+        size_t n_blocks = size / 1024;
+
+        for (size_t b = 0; b < n_blocks; b++) {
+
+            /* Save next block before overwriting anything */
+            void *next_block = *(void **)block;
+
+            char *base = (char *)block;
+            size_t nodes_per_block = 1024 / stride;
+
+            for (size_t i = 0; i + 1 < nodes_per_block; i++) {
+                void *current = base + i * stride;
+                void *next = base + (i + 1) * stride;
+
+                *(void **)current = next;
+            }
+
+            if (nodes_per_block > 1) {
+                void *last_node =
+                    base + (nodes_per_block - 1) * stride;
+
+                *(void **)last_node = next_block;
+            }
+
+            block = next_block;
+        }
+
+        double ns = chase_ns_per_access(first, n_accesses);
+
+        printf("%zu,%.3f,%d\n", stride, ns, 5);
+
+        if (csv) {
+            fprintf(csv,
+                    "%zu,%.3f,%d\n",
+                    stride,
+                    ns,
+                    5);
+        }
+
+        free_aligned(buf);
+    }
+
+    if (csv)
+        fclose(csv);
+
+    return 0;
 }

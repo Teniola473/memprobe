@@ -26,7 +26,9 @@ int cmd_line(const char *csv_path)
 
     for (size_t stride = 8; stride <= 1024; stride *= 2) {
 
-        void *buf = alloc_aligned(1024, size);
+        size_t block_size = (stride < 128) ? 128 : stride;
+
+        void *buf = alloc_aligned(block_size, size);
         if (!buf) {
             if (csv)
                 fclose(csv);
@@ -36,8 +38,9 @@ int cmd_line(const char *csv_path)
         /* Number of nodes in the entire buffer at this stride */
         size_t n_accesses = size / stride;
 
-        /* Level 1: random chain of 1024-byte blocks */
-        void *first = build_chain(buf, size / 1024, 1024);
+        /* Level 1: random chain of blocks */
+        void *first =
+            build_chain(buf, size / block_size, block_size);
 
         if (!first) {
             free_aligned(buf);
@@ -48,7 +51,7 @@ int cmd_line(const char *csv_path)
 
         /* Level 2: link nodes inside each block */
         void *block = first;
-        size_t n_blocks = size / 1024;
+        size_t n_blocks = size / block_size;
 
         for (size_t b = 0; b < n_blocks; b++) {
 
@@ -56,7 +59,7 @@ int cmd_line(const char *csv_path)
             void *next_block = *(void **)block;
 
             char *base = (char *)block;
-            size_t nodes_per_block = 1024 / stride;
+            size_t nodes_per_block = block_size / stride;
 
             for (size_t i = 0; i + 1 < nodes_per_block; i++) {
                 void *current = base + i * stride;
@@ -77,7 +80,10 @@ int cmd_line(const char *csv_path)
 
         double ns = chase_ns_per_access(first, n_accesses);
 
-        printf("%zu,%.3f,%d\n", stride, ns, 5);
+        printf("%zu,%.3f,%d\n",
+               stride,
+               ns,
+               5);
 
         if (csv) {
             fprintf(csv,

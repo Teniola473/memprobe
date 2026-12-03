@@ -96,10 +96,11 @@ The transition out of the large shared L2 cache occurred much earlier than the r
 
 ### Summary Table
 
-Architecture	Line size	First knee	Fastest	Slowest
-x86_64-linux	~128 B observed	~32-48 KiB	~1.16 ns	~141.8 ns
-arm64-linux	~128 B observed	~64 KiB	~1.18 ns	~140.5 ns
-arm64-apple	~128 B observed	~128 KiB	~1.02 ns	~168.4 ns
+| Architecture | Line size | First knee | Fastest | Slowest |
+|---|---|---|---|---|
+| x86_64-linux | ~128 B observed | ~32-48 KiB | ~1.16 ns | ~141.8 ns |
+| arm64-linux | ~128 B observed | ~64 KiB | ~1.18 ns | ~140.5 ns |
+| arm64-apple | ~128 B observed | ~128 KiB | ~1.02 ns | ~168.4 ns |
 
 ![Comparison](site/plots/comparison.png)
 
@@ -155,9 +156,10 @@ Overall, the measured hierarchy shapes and relative trends are reliable. Exact c
 
 ## 6. References
 
-Null, L., & Lobur, J. The Essentials of Computer Organization and Architecture, Sections 6.1-6.4.
-Bryant, R. E., & O'Hallaron, D. Computer Systems: A Programmer's Perspective, Chapter 6.
-Sattolo, S. (1986). An algorithm to generate a random cyclic permutation. Information Processing Letters, 22(6), 315-317.
-CS 321 Project Specification: memprobe.
-GitHub Actions runner system information collected in machine.txt files committed under data/.
+- Null, L., & Lobur, J. *The Essentials of Computer Organization and Architecture*, Sections 6.1-6.4.
+- Bryant, R. E., & O'Hallaron, D. *Computer Systems: A Programmer's Perspective*, Chapter 6.
+- Sattolo, S. (1986). An algorithm to generate a random cyclic permutation. *Information Processing Letters*, 22(6), 315-317.
+- CS 321 Project Specification: memprobe.
+- GitHub Actions runner system information collected in `machine.txt` files committed under `data/`.
+
 AI assistance was used to explain concepts, review code, and provide writing feedback.

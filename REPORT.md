@@ -39,7 +39,7 @@ Working-set sizes ranged from 1 KiB to 256 MiB. Each size increased by a factor 
 
 For very small working sets, a single traversal would have contained too few accesses to measure accurately. Therefore, the benchmark used the larger of either the node count or two million accesses. Small working sets were traversed many times, while large working sets were traversed at least once around the complete chain.
 
-Data collection was performed across six working-set runs and five stride-sweep runs between 29 November and 3 December 2026. Measurements were collected from multiple virtual machines provided by the course infrastructure.
+Data collection was performed across six working-set runs and five stride-sweep runs between 29 November and 3 December 2026. All measurements were collected on GitHub Actions runners. An unexpected complication was that the x86 runner pool contained multiple processor models, including AMD EPYC 9V74, AMD EPYC 9V45, AMD EPYC 7763 and Intel Xeon Platinum 8573C systems.
 
 ## 2. Results
 
@@ -68,7 +68,7 @@ The x86 results showed four distinct regions corresponding to L1, L2, L3, and DR
 - L1 latency approximately 1 ns
 - L2 latency approximately 3-4 ns
 - L3 latency approximately 13 ns
-- DRAM latency approximately 145-154 ns
+- DRAM latency ranged from approximately 96 ns to 154 ns across runs. The lower values were observed on the EPYC 7763 runs, while the higher values appeared on the EPYC 9V74 and 9V45 runs.
 
 The first L1 knee appeared near 32-48 KiB depending on which physical processor backed the virtual machine.
 
@@ -96,11 +96,10 @@ The transition out of the large shared L2 cache occurred much earlier than the r
 
 ### Summary Table
 
-| Architecture | Line size | First knee | Fastest | Slowest |
-|---|---|---|---|---|
-| x86_64-linux | 128 B observed | ~32-48 KiB | ~1.0 ns | ~150 ns |
-| arm64-linux | 128 B observed | ~64 KiB | ~1.2 ns | ~140 ns |
-| arm64-apple | 128 B observed | ~128 KiB | ~1.0 ns | ~180-200 ns |
+Architecture	Line size	First knee	Fastest	Slowest
+x86_64-linux	~128 B observed	~32-48 KiB	~1.16 ns	~141.8 ns
+arm64-linux	~128 B observed	~64 KiB	~1.18 ns	~140.5 ns
+arm64-apple	~128 B observed	~128 KiB	~1.02 ns	~168.4 ns
 
 ![Comparison](site/plots/comparison.png)
 
@@ -112,9 +111,9 @@ Apple provides the largest L1 cache, with a capacity near 128 KiB. Cobalt sits i
 
 Apple also appears to have fewer visible hierarchy levels than the other systems. The x86 processor presents distinct L1, L2, and L3 plateaus before reaching DRAM. Apple instead transitions from L1 into a large shared cache and then directly into memory. This creates a simpler staircase shape with fewer clearly defined plateaus.
 
-The lowest L1 latency was observed on the x86 systems, although all three architectures measured very close to one nanosecond. Larger differences appear at higher cache levels. The Apple system consistently exhibited the highest variability, while the Cobalt system produced the most repeatable measurements.
+L1 latencies were similar on all three architectures. The fastest x86 measurements were slightly below 1 ns on the EPYC 9V45 runs, but the Intel Xeon run reached about 1.62 ns. Apple was typically close to 1 ns, and Cobalt was around 1.18 ns. As a result, there is no single x86 L1 latency, because the x86 results actually came from several different processors.
 
-One result that is unlikely to be measurement noise is the different stride-sweep behaviour between Intel and AMD. Intel flattened at 64 bytes, whereas AMD and Cobalt continued improving until approximately 128 bytes. Because this pattern appeared consistently across multiple runs and aligns with known adjacent-line prefetching behaviour, it likely reflects a genuine architectural design difference.
+One potentially interesting difference appeared in the stride sweep. The AMD and Cobalt runs continued increasing in latency up to approximately 128 bytes, while the single Intel Xeon run flattened at 64 bytes. This is consistent with the possibility that neighbouring-line prefetching affects the AMD and Cobalt systems differently, but the evidence is limited because only one Intel run was collected. The result is suggestive rather than conclusive and should be interpreted as a possible architectural difference rather than a firmly established one.
 
 ## 4. Average memory access time
 
@@ -136,7 +135,7 @@ The result is highly sensitive to the assumed hit rates. Increasing the L1 miss 
 
 ## 5. What these measurements cannot support
 
-This section is the most important limitation of the study.
+All measurements were collected on shared GitHub Actions virtual machines. As a result, some conclusions are more reliable than others.
 
 All measurements were collected on shared virtual machines. As a result, some conclusions are much stronger than others.
 
@@ -156,12 +155,9 @@ Overall, the measured hierarchy shapes and relative trends are reliable. Exact c
 
 ## 6. References
 
-- Null, L., & Lobur, J. *The Essentials of Computer Organization and Architecture.*
-- Bryant, R. E., & O'Hallaron, D. *Computer Systems: A Programmer's Perspective* (CS:APP).
-- Sattolo, S. (1986). An algorithm to generate a random cyclic permutation. *Information Processing Letters*, 22(6), 315-317.
-- AMD EPYC Processor Documentation.
-- Microsoft Cobalt Architecture Documentation.
-- Apple Silicon Documentation.
-- Course notes and project specification for CS 321.
-
+Null, L., & Lobur, J. The Essentials of Computer Organization and Architecture, Sections 6.1-6.4.
+Bryant, R. E., & O'Hallaron, D. Computer Systems: A Programmer's Perspective, Chapter 6.
+Sattolo, S. (1986). An algorithm to generate a random cyclic permutation. Information Processing Letters, 22(6), 315-317.
+CS 321 Project Specification: memprobe.
+GitHub Actions runner system information collected in machine.txt files committed under data/.
 AI assistance was used to explain concepts, review code, and provide writing feedback.

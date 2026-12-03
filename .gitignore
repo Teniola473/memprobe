@@ -1,5 +1,4 @@
 *.o
 memprobe
 build/
-site/
 __pycache__/

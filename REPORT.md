@@ -68,7 +68,7 @@ The x86 results showed four distinct regions corresponding to L1, L2, L3, and DR
 - L1 latency approximately 1 ns
 - L2 latency approximately 3-4 ns
 - L3 latency approximately 13 ns
-- DRAM latency ranged from approximately 96 ns to 154 ns across runs. The lower values were observed on the EPYC 7763 runs, while the higher values appeared on the EPYC 9V74 and 9V45 runs.
+- DRAM latency ranged from approximately 96 ns to 154 ns across runs. The lower values were observed on one EPYC 7763 run, while the higher values appeared on the EPYC 9V74 and 9V45 runs.
 
 The first L1 knee appeared near 32-48 KiB depending on which physical processor backed the virtual machine.
 
@@ -130,15 +130,44 @@ $$
 \text{AMAT} = t_{L1} + MR_{L1}\Big(t_{L2} + MR_{L2}\big(t_{L3} + MR_{L3}\, t_{\text{DRAM}}\big)\Big)
 $$
 
-Using measured latencies from the benchmark and assuming a 95% L1 hit rate, 90% L2 hit rate, and 95% L3 hit rate gives an estimated AMAT of only a few nanoseconds on modern processors despite DRAM latencies exceeding 100 ns.
+To estimate Average Memory Access Time (AMAT), I used the median Cobalt latencies from `data/arm64-linux/` and `site/summary.md`. The measured L1 latency was approximately 1.18 ns, L2 latency was approximately 4.0 ns, and the largest latency observed in the shared-cache region before DRAM was approximately 38 ns. The median DRAM latency reported in `site/summary.md` was 140.5 ns.
 
-The result is highly sensitive to the assumed hit rates. Increasing the L1 miss rate by only a few percentage points causes a much larger increase in AMAT because each miss exposes significantly slower levels of the hierarchy. As a result, real application behaviour depends more heavily on locality of reference than on raw DRAM latency alone.
+Assuming a 95% L1 hit rate, 90% L2 hit rate, and 95% hit rate in the shared-cache region:
+
+| Level | Latency | Hit rate | Miss rate |
+|---|---|---|---|
+| L1 | 1.18 ns | 95% | $MR_1 = 0.05$ |
+| L2 | 4.0 ns | 90% | $MR_2 = 0.10$ |
+| Shared cache (L3 region) | 38 ns | 95% | $MR_3 = 0.05$ |
+| DRAM | 140.5 ns | — | — |
+
+$$
+\begin{aligned}
+L3_{\text{eff}} &= 38 + (0.05 \times 140.5) = 38 + 7.025 = 45.025 \text{ ns} \\
+L2_{\text{eff}} &= 4 + (0.10 \times 45.025) = 4 + 4.503 = 8.503 \text{ ns} \\
+\text{AMAT} &= 1.18 + (0.05 \times 8.503) = 1.18 + 0.425 = 1.61 \text{ ns}
+\end{aligned}
+$$
+
+Under these assumptions, the estimated AMAT is approximately 1.61 ns.
+
+To test sensitivity, I repeated the calculation with a 90% L1 hit rate instead of 95%:
+
+$$
+\text{AMAT} = 1.18 + (0.10 \times 8.503) = 1.18 + 0.850 = 2.03 \text{ ns}
+$$
+
+The AMAT increases from 1.61 ns to 2.03 ns, an increase of roughly 26%. This increase is not driven directly by DRAM latency. The contribution of DRAM to the final AMAT is very small because a DRAM access only occurs after an L1 miss, an L2 miss, and a shared-cache miss. Using the assumptions above, the DRAM contribution is:
+
+$$
+0.05 \times 0.10 \times 0.05 \times 140.5 = 0.035 \text{ ns}
+$$
+
+Most of the sensitivity comes from the approximately 8.5 ns cost that sits behind every L1 miss, which is dominated by accesses that are served by L2 or the shared-cache region rather than DRAM. This illustrates why maintaining a high L1 hit rate is important even when main memory accesses are relatively rare.
 
 ## 5. What these measurements cannot support
 
 All measurements were collected on shared GitHub Actions virtual machines. As a result, some conclusions are more reliable than others.
-
-All measurements were collected on shared virtual machines. As a result, some conclusions are much stronger than others.
 
 The strongest conclusions involve private caches. L1 and L2 latency measurements were extremely stable across repeated runs. In several cases, repeated measurements differed by less than one percent. This indicates that private cache measurements are reliable and largely unaffected by other users.
 

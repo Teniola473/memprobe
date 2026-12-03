@@ -1,6 +1,6 @@
 # memprobe: Measuring Memory Hierarchies Across Three Processor Architectures
 
-Teniola Oluwaseyitan · CS 321 · Fall 2026 · [(https://github.com/Teniola473/memprobe/edit/main/REPORT.md)]
+**Teniola Oluwaseyitan** · CS 321 · Fall 2026 · [github.com/Teniola473/memprobe](https://github.com/Teniola473/memprobe)
 
 
 ## 1. What I measured and how
@@ -8,7 +8,10 @@ Teniola Oluwaseyitan · CS 321 · Fall 2026 · [(https://github.com/Teniola473/m
 This project measures memory hierarchy behaviour on three different systems: an x86-64 Linux virtual machine, an Arm64 Linux virtual machine running on Microsoft Cobalt hardware, and an Arm64 Apple virtual machine. The goal was to estimate cache-line size, cache capacities, and memory access latencies using dependent pointer chasing.
 
 The benchmark uses a randomly ordered pointer chain. Each node contains a pointer to the next node, and each load depends on the result of the previous load:
+
+```c
 p = *(void **)p;
+```
 
 This dependency prevents the processor from issuing multiple memory accesses in parallel and therefore measures latency rather than throughput. A sequential array walk would allow the hardware prefetcher to predict future accesses, making the measurements less representative of true memory latency.
 
@@ -20,7 +23,7 @@ For every measurement point, the benchmark was repeated five times. The minimum 
 
 Two experiments were performed.
 
-Stride sweep
+### Stride sweep
 
 The first experiment measured cache-line behaviour by varying the spacing between consecutive nodes while keeping the overall memory footprint fixed at 256 MiB.
 
@@ -28,7 +31,7 @@ Stride values ranged from 8 bytes to 1024 bytes. A stride of 4 bytes was not pos
 
 Early versions of the benchmark used 1 KiB blocks. However, the resulting measurements showed the cost increasing almost linearly with stride rather than flattening near the cache-line size. Investigation showed that the hardware stream prefetcher was successfully predicting accesses inside the sequential blocks. The benchmark was therefore modified to use groups of 128 bytes, preventing the prefetcher from following long streams of neighbouring cache lines.
 
-Working-set sweep
+### Working-set sweep
 
 The second experiment measured cache capacities and latency plateaus by fixing the stride at 128 bytes and varying the total working-set size.
 
@@ -40,61 +43,64 @@ Data collection was performed across six working-set runs and five stride-sweep 
 
 ## 2. Results
 
-Cache-line size
+### Cache-line size
 
 The stride sweep showed a clear knee on all three architectures.
 
-Architecture	Measured line-size knee
-x86_64-linux	~128 B
-arm64-linux (Cobalt)	~128 B
-arm64-apple	~128 B
+| Architecture | Measured line-size knee |
+|---|---|
+| x86_64-linux | ~128 B |
+| arm64-linux (Cobalt) | ~128 B |
+| arm64-apple | ~128 B |
 
 The Apple result agrees with the reported 128-byte cache line. However, both x86 and Cobalt report 64-byte cache lines in system information. The most likely explanation is neighbouring-line prefetching. At a stride of 64 bytes, the measured latency was approximately half of full DRAM latency, suggesting that the adjacent cache line was fetched automatically and made effectively free.
 
 The Intel Xeon run provided additional evidence for this interpretation. Unlike the AMD runs, the Intel result flattened at 64 bytes rather than 128 bytes. This demonstrates that the benchmark is capable of revealing a 64-byte line size and that the 128-byte knee observed elsewhere reflects processor behaviour rather than a flaw in the code.
 
-Working-set sweep
+### Working-set sweep
 
 The working-set sweep produced staircase-shaped latency curves corresponding to successive cache levels.
 
-x86_64-linux
+#### x86_64-linux
 
 The x86 results showed four distinct regions corresponding to L1, L2, L3, and DRAM.
 
-L1 latency approximately 1 ns
-L2 latency approximately 3-4 ns
-L3 latency approximately 13 ns
-DRAM latency approximately 145-154 ns
+- L1 latency approximately 1 ns
+- L2 latency approximately 3-4 ns
+- L3 latency approximately 13 ns
+- DRAM latency approximately 145-154 ns
 
 The first L1 knee appeared near 32-48 KiB depending on which physical processor backed the virtual machine.
 
 One unexpected result was that the x86 runner did not always provide the same hardware. Across different runs the benchmark executed on AMD EPYC 9V74, AMD EPYC 9V45, AMD EPYC 7763, and Intel Xeon Platinum 8573C systems. The wider shaded bands in the x86 graphs therefore represent both measurement variability and genuine architectural differences.
 
-arm64-linux (Microsoft Cobalt)
+#### arm64-linux (Microsoft Cobalt)
 
 The Cobalt machine displayed stable L1 and L2 plateaus across runs.
 
-L1 latency approximately 1.2 ns
-L2 latency approximately 4 ns
-Memory latency approximately 100-140 ns
+- L1 latency approximately 1.2 ns
+- L2 latency approximately 4 ns
+- Memory latency approximately 100-140 ns
 
 The expected 128 MiB shared cache was not clearly visible. Instead, latency began increasing significantly around 8-12 MiB. This suggests that a virtual machine may not have access to the entire shared cache capacity or that cache sharing between tenants obscures the true boundary.
 
-arm64-apple
+#### arm64-apple
 
 The Apple machine appeared to have one fewer clearly visible cache level.
 
-L1 latency approximately 1 ns
-L2 latency approximately 6-8 ns
-Memory latency approximately 100-200 ns
+- L1 latency approximately 1 ns
+- L2 latency approximately 6-8 ns
+- Memory latency approximately 100-200 ns
 
 The transition out of the large shared L2 cache occurred much earlier than the reported 12 MiB capacity in several runs. Some runs suggested a knee around 3-6 MiB, while others extended close to 12 MiB. The Apple measurements also showed substantially larger run-to-run variation than the other platforms.
 
-Summary Table
-Architecture	Line size	First knee	Fastest	Slowest
-x86_64-linux	128 B observed	~32-48 KiB	~1.0 ns	~150 ns
-arm64-linux	128 B observed	~64 KiB	~1.2 ns	~140 ns
-arm64-apple	128 B observed	~128 KiB	~1.0 ns	~180-200 ns
+### Summary Table
+
+| Architecture | Line size | First knee | Fastest | Slowest |
+|---|---|---|---|---|
+| x86_64-linux | 128 B observed | ~32-48 KiB | ~1.0 ns | ~150 ns |
+| arm64-linux | 128 B observed | ~64 KiB | ~1.2 ns | ~140 ns |
+| arm64-apple | 128 B observed | ~128 KiB | ~1.0 ns | ~180-200 ns |
 
 ![Comparison](site/plots/comparison.png)
 
@@ -114,11 +120,15 @@ One result that is unlikely to be measurement noise is the different stride-swee
 
 Average Memory Access Time (AMAT) can be estimated using:
 
-AMAT=HitTime+MissRate×MissPenaltyAMAT = HitTime + MissRate \times MissPenaltyAMAT=HitTime+MissRate×MissPenalty
+$$
+\text{AMAT} = \text{Hit Time} + \text{Miss Rate} \times \text{Miss Penalty}
+$$
 
 A multilevel cache hierarchy extends this recursively:
 
-AMAT=L1+MRL1(L2+MRL2(L3+MRL3(DRAM)))AMAT = L1 + MR_{L1}(L2 + MR_{L2}(L3 + MR_{L3}(DRAM)))AMAT=L1+MRL1​(L2+MRL2​(L3+MRL3​(DRAM)))
+$$
+\text{AMAT} = t_{L1} + MR_{L1}\Big(t_{L2} + MR_{L2}\big(t_{L3} + MR_{L3}\, t_{\text{DRAM}}\big)\Big)
+$$
 
 Using measured latencies from the benchmark and assuming a 95% L1 hit rate, 90% L2 hit rate, and 95% L3 hit rate gives an estimated AMAT of only a few nanoseconds on modern processors despite DRAM latencies exceeding 100 ns.
 
@@ -146,11 +156,12 @@ Overall, the measured hierarchy shapes and relative trends are reliable. Exact c
 
 ## 6. References
 
-Null, L., & Lobur, J. The Essentials of Computer Organization and Architecture.
-Bryant, R. E., & O'Hallaron, D. Computer Systems: A Programmer's Perspective (CS:APP).
-Sattolo, S. (1986). An algorithm to generate a random cyclic permutation. Information Processing Letters, 22(6), 315-317.
-AMD EPYC Processor Documentation.
-Microsoft Cobalt Architecture Documentation.
-Apple Silicon Documentation.
-Course notes and project specification for CS 321.
-AI assistance was used to explain concepts, review code, and provide writing feedba
+- Null, L., & Lobur, J. *The Essentials of Computer Organization and Architecture.*
+- Bryant, R. E., & O'Hallaron, D. *Computer Systems: A Programmer's Perspective* (CS:APP).
+- Sattolo, S. (1986). An algorithm to generate a random cyclic permutation. *Information Processing Letters*, 22(6), 315-317.
+- AMD EPYC Processor Documentation.
+- Microsoft Cobalt Architecture Documentation.
+- Apple Silicon Documentation.
+- Course notes and project specification for CS 321.
+
+AI assistance was used to explain concepts, review code, and provide writing feedback.
